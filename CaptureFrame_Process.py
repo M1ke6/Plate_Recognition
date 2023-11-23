@@ -1,5 +1,7 @@
 import cv2
 import os
+
+import numpy as np
 import pandas as pd
 import Localization
 import Recognize
@@ -21,19 +23,40 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
     """
 
     # TODO: Read frames from the video (saved at `file_path`) by making use of `sample_frequency`
-    frame = None
+    frames = []  # Might be possible and more efficient to combine arrays later
+    frame_nrs = []
+    timestamps = []
+    cap = cv2.VideoCapture(file_path)
 
-    # TODO: Implement actual algorithms for Localizing Plates
-    Localization.plate_detection(frame)
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
 
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        sample_frames = int(fps * sample_frequency)
+        frame_count = int(cap.get(cv2.CAP_PROP_POS_FRAMES))
+
+        # The sampling of frames is adjusted to the sample frequency
+        if frame_count % sample_frames == 0:
+            # TODO: Implement actual algorithms for Localizing Plates
+            # The frame, frame number and the timestamp are saved to write later to the output array if needed
+            frames.append(Localization.plate_detection(frame))
+            frame_nrs.append(frame_count)
+            timestamps.append(float(frame_count) / fps)
+        else:
+            continue
     # TODO: Implement actual algorithms for Recognizing Characters
-
+    recog_plates = Recognize.segment_and_recognize(frames)
     output = open(save_path, "w")
     output.write("License plate,Frame no.,Timestamp(seconds)\n")
 
-    # TODO: REMOVE THESE (below) and write the actual values in `output`
-    output.write("XS-NB-23,34,1.822\n")
-    # output.write("YOUR,STUFF,HERE\n")
-    # TODO: REMOVE THESE (above) and write the actual values in `output`
+    count = 0
+    # For each recognized plate the characters of the plate, the frame number and the timestamp is written to the
+    # output file
+    for plate in recog_plates:
+        output.write(str(plate) + "," + str(frame_nrs[count]) + "," + str(timestamps[count]) + "\n")
+        count += 1
 
-    pass
+    cap.release()
+    cv2.destroyAllWindows()

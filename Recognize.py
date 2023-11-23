@@ -19,6 +19,7 @@ def segment_and_recognize(plate_images):
 	Hints:
 		You may need to define other functions.
 	"""
-
-	recognized_plates = [None, None, None]
+	# This is only done to test the writing to the output file with the complete amount of results
+	recognized_plates = np.empty(len(plate_images))
+	recognized_plates.fill(None)
 	return recognized_plates
