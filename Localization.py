@@ -54,7 +54,6 @@ def plate_detection(image):
 
     grayImage = cv2.cvtColor(cv2.cvtColor(resultMaskedImage, cv2.COLOR_HSV2RGB), cv2.COLOR_RGB2GRAY)
     contours, hierarchy = cv2.findContours(grayImage, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    print(contours)
     # cv2.drawContours(resultMaskedImage, contours, -1, (0, 255, 0), 3) #for seeing the contours
     cv2.imshow('image', resultMaskedImage)
     cv2.waitKey(0)
@@ -62,16 +61,27 @@ def plate_detection(image):
     # Checks for all contours how many corners it has after simplifying the contour using approxPolyDP
     rectangles = []
     for contour in contours:
-        epsilon = 0.04 * cv2.arcLength(contour, True)
-        approx = cv2.approxPolyDP(contour, epsilon, True)
-        if len(approx) == 4:
-            rectangles.append(approx)
+        xMin = np.min(contour[:, 0, 0])
+        yMin = np.min(contour[:, 0, 1])
+        xMax = np.max(contour[:, 0, 0])
+        yMax = np.max(contour[:, 0, 1])
+
+        rectangle = np.array([[xMin, yMin], [xMax, yMax]])
+        rectangles.append(rectangle)
+        # print(rectangle)
+
+        # epsilon = 0.04 * cv2.arcLength(contour, True)
+        # approx = cv2.approxPolyDP(contour, epsilon, True)
+        # if len(approx) == 4:
+        #     rectangles.append(approx)
     cropped = []
     for i, rectangle in enumerate(rectangles):
         x, y, w, h = cv2.boundingRect(rectangle)
         print(w)
         print(h)
-        if w > 50 and h > 20:
+        # TODO: Add case for rotated plates
+        # * 2 works better with rotated plates, but then other parts are recognized such as taillights
+        if w > h * 3 and h > 20:
             cropped.append(image[y:y + h, x:x + w])
 
     # Crop the plate
