@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import scipy
 from matplotlib import pyplot as plt
 
 
@@ -20,6 +21,7 @@ def plate_detection(image):
         2. You may need to define two ways for localizing plates(yellow or other colors)
     """
     hsvImage = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+    # TODO: try to perfect the mask for few that aren't covered that well
     minMask = np.array([7, 70, 100])
     maxMask = np.array([40, 250, 250])
 
@@ -47,19 +49,30 @@ def plate_detection(image):
     cv2.imshow('image', medianImage)
     cv2.waitKey(0)
 
-    element = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-    morphedImage = cv2.morphologyEx(medianImage, cv2.MORPH_CLOSE, element)
+    # Apply morphology to close some gaps in the plates and then through opening removing as much noise as possible.
+    element7 = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    element9 = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    morphedImage = cv2.morphologyEx(medianImage, cv2.MORPH_CLOSE, element9)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element9)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element9)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
 
     resultMaskedImage = cv2.bitwise_and(hsvImage, hsvImage, mask=morphedImage)
 
+    # Translated the image to grayscale, which is needed for the findContours function.
     grayImage = cv2.cvtColor(cv2.cvtColor(resultMaskedImage, cv2.COLOR_HSV2RGB), cv2.COLOR_RGB2GRAY)
     contours, hierarchy = cv2.findContours(grayImage, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     # cv2.drawContours(resultMaskedImage, contours, -1, (0, 255, 0), 3) #for seeing the contours
     cv2.imshow('image', resultMaskedImage)
     cv2.waitKey(0)
 
-    # Checks for all contours how many corners it has after simplifying the contour using approxPolyDP
-    rectangles = []
+    # The cropped array contains the rotated images and the croppedTesting array contains the non-rotated ones
+    # which are used for testing the localization part of the system.
+    cropped = []
+    croppedTesting = []
+    # Loops through all the contours that were found and finds + stores the min and max x and y values of the contour.
     for contour in contours:
         xMin = np.min(contour[:, 0, 0])
         yMin = np.min(contour[:, 0, 1])
@@ -67,27 +80,32 @@ def plate_detection(image):
         yMax = np.max(contour[:, 0, 1])
 
         rectangle = np.array([[xMin, yMin], [xMax, yMax]])
-        rectangles.append(rectangle)
-        # print(rectangle)
 
-        # epsilon = 0.04 * cv2.arcLength(contour, True)
-        # approx = cv2.approxPolyDP(contour, epsilon, True)
-        # if len(approx) == 4:
-        #     rectangles.append(approx)
-    cropped = []
-    for i, rectangle in enumerate(rectangles):
+        # The boundingRect function finds the top left x and y coördinate of the bounding box and the width and height.
+        # This is used later to crop the image if it is a plate and not some noise.
         x, y, w, h = cv2.boundingRect(rectangle)
-        print(w)
-        print(h)
-        # TODO: Add case for rotated plates
-        # * 2 works better with rotated plates, but then other parts are recognized such as taillights
-        if w > h * 3 and h > 20:
-            cropped.append(image[y:y + h, x:x + w])
+
+        # The bounding box of the plate is better approximated using the minAreaRect function of the cv2 library.
+        (xT, yT), (wT, hT), angle = cv2.minAreaRect(contour)
+
+        # TODO: If possible, improve check for rotated plates
+        # 1 plate in category 3 has a height of 16, which is not being recognized now, but otherwise a few taillights
+        # are recognized.
+        # The width and height are used to check the size of the contour whether it conforms to the standard of a plate.
+        if (wT > hT * 3 and hT > 20) or (hT > wT * 3 and wT > 20):
+            cropImage = image[y:y + h, x:x + w]
+            croppedTesting.append(cropImage)
+
+            # If the plate is rotated anti-clockwise, we need to subtract 90 degrees from the calculated angle
+            # to get the right orientation.
+            angle = angle if (angle <= 45) else angle-90
+            cropImage = scipy.ndimage.rotate(cropImage, angle)
+            # TODO: Out of plane rotation of images
+            cropped.append(cropImage)
 
     # Crop the plate
     for crop in cropped:
         cv2.imshow('image', crop)
         cv2.waitKey(0)
-    # TODO: Rotate images
 
     return cropped
