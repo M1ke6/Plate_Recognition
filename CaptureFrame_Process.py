@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import Localization
 import Recognize
+import json
 
 
 def CaptureFrame_Process(file_path, sample_frequency, save_path):
@@ -60,3 +61,69 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
 
     cap.release()
     cv2.destroyAllWindows()
+
+def CaptureFrame_Evaluation():
+    # path to folder with screenshots taken in advance for testing purposes
+    folder = "./dataset/TestingScreenshots/"
+
+    hardcoded_images = []
+    for filename in os.listdir(folder):
+        image = cv2.imread(os.path.join(folder, filename))
+        img_number = filename.split('.')[0]
+        # cv2.imshow('image', image)
+        # cv2.waitKey(0)
+
+        #
+
+        if image is not None:
+            # use localization algorithm to get system coordinates and cropped licence plates
+            list_cropped_images, list_coordinates = Localization.plate_detection(image)
+
+            # read annotation JSON and get annotated coordinates
+            # json_coordinates
+
+            json_file_path = './dataset/Testing_JSON_Files/' + img_number + '.json'
+            with open(json_file_path, 'r') as json_file:
+                contents = json.loads(json_file.read())
+                boxes = contents['boxes']
+                json_coordinates = []
+
+                for i in range(0, len(boxes)):
+                    xMin = int(np.floor(float(boxes[i]['x']) - 0.5*float(boxes[i]['width'])))
+                    yMin = int(np.floor(float(boxes[i]['y']) - 0.5*float(boxes[i]['height'])))
+                    xMax = int(np.floor(float(boxes[i]['x']) + 0.5*float(boxes[i]['width'])))
+                    yMax = int(np.floor(float(boxes[i]['y']) + 0.5*float(boxes[i]['height'])))
+                    json_coordinates.append(np.array([[xMin, yMin], [xMax, yMax]]))
+
+            for image_coordinates in list_coordinates:
+                # calculate accuracy score and store in list
+                score = 0.0
+                for annotated_box in json_coordinates:
+                    score = np.maximum(score, accuracy_score(image_coordinates, annotated_box))
+                print("Score for image " + str(img_number) + ": " + str(score))
+
+def accuracy_score(system_coordinates, annotated_coordinates):
+    xMin_system = system_coordinates[0][0]
+    yMin_system = system_coordinates[0][1]
+    xMax_system = system_coordinates[1][0]
+    yMax_system = system_coordinates[1][1]
+
+    xMin_annotated = annotated_coordinates[0][0]
+    yMin_annotated = annotated_coordinates[0][1]
+    xMax_annotated = annotated_coordinates[1][0]
+    yMax_annotated = annotated_coordinates[1][1]
+
+    intersection_xmin = max(xMin_annotated, xMin_system)
+    intersection_ymin = max(yMin_annotated, yMin_system)
+
+    intersection_xmax = min(xMax_annotated, xMax_system)
+    intersection_ymax = min(yMax_annotated, yMax_system)
+
+    intersection = max(0, intersection_xmax - intersection_xmin) * max(0, intersection_ymax - intersection_ymin)
+
+    box_area = abs((xMax_annotated - xMin_annotated) * (yMax_annotated - yMin_annotated))
+    mask_area = abs((xMax_system - xMin_system) * (yMax_system - yMin_system))
+
+    score = intersection / (box_area + mask_area - intersection)
+    return score
+

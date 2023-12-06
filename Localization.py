@@ -72,6 +72,7 @@ def plate_detection(image):
     # which are used for testing the localization part of the system.
     cropped = []
     croppedTesting = []
+    coordinates = []
     # Loops through all the contours that were found and finds + stores the min and max x and y values of the contour.
     for contour in contours:
         xMin = np.min(contour[:, 0, 0])
@@ -92,9 +93,10 @@ def plate_detection(image):
         # 1 plate in category 3 has a height of 16, which is not being recognized now, but otherwise a few taillights
         # are recognized.
         # The width and height are used to check the size of the contour whether it conforms to the standard of a plate.
-        if (wT > hT * 3 and hT > 20) or (hT > wT * 3 and wT > 20):
+        if (wT > hT * 3 and hT > 19) or (hT > wT * 3 and wT > 19):
             cropImage = image[y:y + h, x:x + w]
             croppedTesting.append(cropImage)
+            coordinates.append(rectangle)
 
             # If the plate is rotated anti-clockwise, we need to subtract 90 degrees from the calculated angle
             # to get the right orientation.
@@ -108,4 +110,4 @@ def plate_detection(image):
         cv2.imshow('image', crop)
         cv2.waitKey(0)
 
-    return cropped
+    return croppedTesting, coordinates

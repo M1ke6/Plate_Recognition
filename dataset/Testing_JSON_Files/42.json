@@ -1,0 +1,21 @@
+{
+    "boxes": [
+        {
+            "label": "license-plates",
+            "x": "130.30",
+            "y": "379.01",
+            "width": "83.46",
+            "height": "25.45"
+        },
+        {
+            "label": "license-plates",
+            "x": "546.15",
+            "y": "351.29",
+            "width": "84.08",
+            "height": "22.97"
+        }
+    ],
+    "height": 467,
+    "key": "42.png",
+    "width": 623
+}
