@@ -41,9 +41,11 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
         if frame_count % sample_frames == 0:
             # TODO: Implement actual algorithms for Localizing Plates
             # The frame, frame number and the timestamp are saved to write later to the output array if needed
-            frames.append(Localization.plate_detection(frame))
-            frame_nrs.append(frame_count)
-            timestamps.append(float(frame_count) / fps)
+            plates = Localization.plate_detection(frame)
+            if len(plates) > 0:
+                frames.append(plates)
+                frame_nrs.append(frame_count)
+                timestamps.append(float(frame_count) / fps)
         else:
             continue
     # TODO: Implement actual algorithms for Recognizing Characters
