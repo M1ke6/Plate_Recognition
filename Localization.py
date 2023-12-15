@@ -40,33 +40,30 @@ def plate_detection(image):
     # plt.plot(hist_v, color='b', label="intensity")
     # plt.show()
 
-    cv2.imshow('image', image)
-    cv2.waitKey(0)
-
     mask = cv2.inRange(hsvImage, minMask, maxMask)
 
     medianImage = cv2.medianBlur(mask, 5)
-    cv2.imshow('image', medianImage)
-    cv2.waitKey(0)
+    # cv2.imshow('image', medianImage)
+    # cv2.waitKey(0)
 
     # Apply morphology to close some gaps in the plates and then through opening removing as much noise as possible.
-    element7 = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-    element9 = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
-    morphedImage = cv2.morphologyEx(medianImage, cv2.MORPH_CLOSE, element9)
-    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element9)
-    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element9)
-    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
-    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
-    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element7)
+    element5 = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    element7 = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    morphedImage = cv2.morphologyEx(medianImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
 
     resultMaskedImage = cv2.bitwise_and(hsvImage, hsvImage, mask=morphedImage)
 
     # Translated the image to grayscale, which is needed for the findContours function.
     grayImage = cv2.cvtColor(cv2.cvtColor(resultMaskedImage, cv2.COLOR_HSV2RGB), cv2.COLOR_RGB2GRAY)
     contours, hierarchy = cv2.findContours(grayImage, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    # cv2.drawContours(resultMaskedImage, contours, -1, (0, 255, 0), 3) #for seeing the contours
-    cv2.imshow('image', resultMaskedImage)
-    cv2.waitKey(0)
+    # cv2.drawContours(resultMaskedImage, contours, -1, (0, 255, 0), 3)  # for seeing the contours
+    # cv2.imshow('image', resultMaskedImage)
+    # cv2.waitKey(0)
 
     # The cropped array contains the rotated images and the croppedTesting array contains the non-rotated ones
     # which are used for testing the localization part of the system.
@@ -97,15 +94,25 @@ def plate_detection(image):
             croppedTesting.append(cropImage)
 
             # If the plate is rotated anti-clockwise, we need to subtract 90 degrees from the calculated angle
-            # to get the right orientation.
-            angle = angle if (angle <= 45) else angle-90
+            # to get the correct orientation.
+            angle = angle if (angle <= 45) else angle - 90
             cropImage = scipy.ndimage.rotate(cropImage, angle)
             # TODO: Out of plane rotation of images
-            cropped.append(cropImage)
 
+            print(angle)
+            # cv2.imshow('image', cropImage)
+            # cv2.waitKey(0)
+
+            if abs(angle) >= 3:
+                hypotenuse = w
+                height = int(np.floor(np.sin(np.deg2rad(abs(angle))) * hypotenuse))
+                cropImage = cropImage[height:cropImage.shape[0]-height, :]
+                # cv2.imshow('image', cropImage)
+                # cv2.waitKey(0)
+            cropped.append(cropImage)
     # Crop the plate
-    for crop in cropped:
-        cv2.imshow('image', crop)
-        cv2.waitKey(0)
+    # for crop in croppedTesting:
+    #     cv2.imshow('image', crop)
+    #     cv2.waitKey(0)
 
     return cropped
