@@ -23,8 +23,14 @@ def segment_and_recognize(plate_images):
         try:
             image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
             binaryImage, tau = isodata_thresholding(image)
-            #cv2.imshow('image', image)
-            #cv2.waitKey(0)
+            # cv2.imshow('image', binaryImage)
+            # cv2.waitKey(0)
+
+            # Find and crop blobs
+            characters = segment_characters(binaryImage)
+            for c in characters:
+                cv2.imshow('i', c)
+                cv2.waitKey(0)
 
         except IndexError:
             continue
@@ -68,3 +74,38 @@ def isodata_thresholding(image, epsilon=0.1):
     s, foreground = cv2.threshold(image, tau, 255, cv2.THRESH_BINARY)
     print(tau)
     return foreground, tau
+
+
+# function scans each column and if a white pixel has been found and after that a black pixel
+# (disregards noise at the top of image, NOTE: there is nothing yet for noise at the bottom of the image),
+# then it considers it a character. If it can't find a black pixel anymore, then it crops the character.
+
+# NOTE: this function doesn't give the input I expected.
+# Maybe a function with DFS/BFS might work to detect the blobs of black pixels
+def segment_characters(binary_image):
+    characters = []
+    oldY = 0
+    minY = 0
+    maxY = 0
+    foundPB = False  # Is true when a row with a black pixel has been found and the next column might be of the same
+    # character, if not, then it crops.
+    for y in range(binary_image.shape[1]):
+        foundW = False  # Is true when a white pixel has been encountered in a column
+        foundB = False  # Is true when a black pixel has been encountered in a column
+        for x in range(binary_image.shape[0]):
+            if binary_image[y][x] == 255:
+                foundW = True
+            if binary_image[y][x] == 0 and foundW:
+                if not foundPB:
+                    minY = y  # Encounters these lines when it's the first column that belongs to a new character.
+                    if minY <= oldY:  # Debugger showed bug with y restarting at 0 after reaching the end of the image.
+                        return characters
+                    oldY = minY
+                    foundPB = True
+                foundB = True
+                break
+        if foundW and not foundB and foundPB:
+            maxY = y
+            characters.append(binary_image[minY:maxY][0:binary_image.shape[0]])
+            foundPB = False
+    return characters
