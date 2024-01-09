@@ -99,7 +99,7 @@ def plate_detection(image):
             cropImage = scipy.ndimage.rotate(cropImage, angle)
             # TODO: Out of plane rotation of images
 
-            print(angle)
+            # print(angle)
             # cv2.imshow('image', cropImage)
             # cv2.waitKey(0)
 

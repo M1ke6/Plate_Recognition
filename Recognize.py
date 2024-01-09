@@ -1,6 +1,7 @@
 import cv2
 import numpy as np
 import os
+import Plate
 
 
 def segment_and_recognize(plate_images):
@@ -20,20 +21,26 @@ def segment_and_recognize(plate_images):
         You may need to define other functions.
     """
     for plate in plate_images:
-        try:
-            image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
-            binaryImage, tau = isodata_thresholding(image)
-            # cv2.imshow('image', binaryImage)
-            # cv2.waitKey(0)
+        image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
+        binaryImage, tau = isodata_thresholding(image)
+        cv2.imshow('image', binaryImage)
+        cv2.waitKey(0)
 
-            # Find and crop blobs
-            characters = segment_characters(binaryImage)
-            for c in characters:
-                cv2.imshow('i', c)
-                cv2.waitKey(0)
+        # Find and crop blobs
+        characters = segment_characters(binaryImage)
 
-        except IndexError:
-            continue
+        # for c in characters:
+        #     cv2.imshow('i', c)
+        #     cv2.waitKey(0)
+        # print(len(characters))
+
+        # Check if exactly 6 chars are found
+
+        # For loop - recognise chars - separate
+
+        # Compare one plate in multiple frames - majority vote
+
+
     # This is only done to test the writing to the output file with the complete amount of results
     recognized_plates = np.empty(len(plate_images))
     recognized_plates.fill(None)
@@ -52,7 +59,7 @@ def isodata_thresholding(image, epsilon=0.1):
     hist = np.array(hist).flatten()
 
     tau = (np.min(np.nonzero(hist)) + np.max(np.nonzero(hist))) / 2
-    print(tau)
+    # print(tau)
     # tau = np.random.randint(hist.nonzero()[0][0], 256 - hist[::-1].nonzero()[0][0])
     old_tau = -2 * epsilon
 
@@ -71,8 +78,8 @@ def isodata_thresholding(image, epsilon=0.1):
         old_tau = tau
         tau = (m1 + m2) / 2.0
 
-    s, foreground = cv2.threshold(image, tau, 255, cv2.THRESH_BINARY)
-    print(tau)
+    s, foreground = cv2.threshold(image, tau, 255, cv2.THRESH_BINARY_INV)
+    # print(tau)
     return foreground, tau
 
 
@@ -83,19 +90,59 @@ def isodata_thresholding(image, epsilon=0.1):
 # NOTE: this function doesn't give the input I expected.
 # Maybe a function with DFS/BFS might work to detect the blobs of black pixels
 def segment_characters(binary_image):
+
+    sum_rows = np.sum(binary_image, axis=1)
+    rows_to_remove = np.nonzero(sum_rows > 0.7 * binary_image.shape[1] * 255)
+    denoised_binary_image = np.delete(binary_image, rows_to_remove, axis=0)
+
+    sum_cols = np.sum(binary_image, axis=0)
+    cols_to_remove = np.nonzero(sum_cols > 0.9 * binary_image.shape[0] * 255)
+    denoised_binary_image = np.delete(denoised_binary_image, cols_to_remove, axis=1)
+    #cv2.imshow('image', denoised_binary_image)
+    #cv2.waitKey(0)
+
+    sum_cols = np.sum(denoised_binary_image, axis=0)
+    character = []
+    characters = []
+    for idx in range(denoised_binary_image.shape[1]):
+        if sum_cols[idx] > 0.01 * 255 * denoised_binary_image.shape[1]:
+            character.append(denoised_binary_image[:, idx])
+        elif len(character) > 0:
+            # store character
+            character = np.transpose(np.array(character))
+            if character.shape[0] / character.shape[1] < 3:
+                characters.append(character)
+            character = []
+
+    # denoise?
+
+    if len(characters) < 6:
+        character = []
+        characters = []
+        for idx in range(denoised_binary_image.shape[1]):
+            if sum_cols[idx] > 0.02 * 255 * denoised_binary_image.shape[1]:
+                character.append(denoised_binary_image[:, idx])
+            elif len(character) > 0:
+                # store character
+                character = np.transpose(np.array(character))
+                if character.shape[0] / character.shape[1] < 3:
+                    characters.append(character)
+                character = []
+
+    '''
     characters = []
     oldY = 0
     minY = 0
     maxY = 0
     foundPB = False  # Is true when a row with a black pixel has been found and the next column might be of the same
     # character, if not, then it crops.
-    for y in range(binary_image.shape[1]):
+    for y in range(denoised_binary_image.shape[1]):
         foundW = False  # Is true when a white pixel has been encountered in a column
         foundB = False  # Is true when a black pixel has been encountered in a column
-        for x in range(binary_image.shape[0]):
-            if binary_image[y][x] == 255:
+        for x in range(denoised_binary_image.shape[0]):
+            if denoised_binary_image[x][y] == 255:
                 foundW = True
-            if binary_image[y][x] == 0 and foundW:
+            if denoised_binary_image[x][y] == 0 and foundW:
                 if not foundPB:
                     minY = y  # Encounters these lines when it's the first column that belongs to a new character.
                     if minY <= oldY:  # Debugger showed bug with y restarting at 0 after reaching the end of the image.
@@ -106,6 +153,8 @@ def segment_characters(binary_image):
                 break
         if foundW and not foundB and foundPB:
             maxY = y
-            characters.append(binary_image[minY:maxY][0:binary_image.shape[0]])
+            characters.append(denoised_binary_image[0:denoised_binary_image.shape[0], minY:maxY])
             foundPB = False
+            
+    '''
     return characters
