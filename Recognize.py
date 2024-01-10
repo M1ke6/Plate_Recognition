@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import os
@@ -20,13 +22,14 @@ def segment_and_recognize(plate_images):
     Hints:
         You may need to define other functions.
     """
+    recognized_plates = np.empty(len(plate_images))
     for plate in plate_images:
         image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
         binaryImage, tau = isodata_thresholding(image)
         cv2.imshow('image', binaryImage)
         cv2.waitKey(0)
 
-        # Find and crop blobs
+        # Crop the characters out of the plate
         characters = segment_characters(binaryImage)
 
         # for c in characters:
@@ -35,15 +38,21 @@ def segment_and_recognize(plate_images):
         # print(len(characters))
 
         # Check if exactly 6 chars are found
+        print(len(characters))
+        if len(characters) != 6:
+            continue
+        newChars = []
+        for c in characters:
+            sum_rows = np.sum(c, axis=1)
+            rows_to_remove = np.nonzero(sum_rows == 0)
+            print(rows_to_remove)
+            newChars.append(np.delete(c, rows_to_remove, axis=0))
 
         # For loop - recognise chars - separate
+        plate = recognize_characters(newChars)
 
         # Compare one plate in multiple frames - majority vote
 
-
-    # This is only done to test the writing to the output file with the complete amount of results
-    recognized_plates = np.empty(len(plate_images))
-    recognized_plates.fill(None)
     return recognized_plates
 
 
@@ -90,7 +99,6 @@ def isodata_thresholding(image, epsilon=0.1):
 # NOTE: this function doesn't give the input I expected.
 # Maybe a function with DFS/BFS might work to detect the blobs of black pixels
 def segment_characters(binary_image):
-
     sum_rows = np.sum(binary_image, axis=1)
     rows_to_remove = np.nonzero(sum_rows > 0.7 * binary_image.shape[1] * 255)
     denoised_binary_image = np.delete(binary_image, rows_to_remove, axis=0)
@@ -98,8 +106,8 @@ def segment_characters(binary_image):
     sum_cols = np.sum(binary_image, axis=0)
     cols_to_remove = np.nonzero(sum_cols > 0.9 * binary_image.shape[0] * 255)
     denoised_binary_image = np.delete(denoised_binary_image, cols_to_remove, axis=1)
-    #cv2.imshow('image', denoised_binary_image)
-    #cv2.waitKey(0)
+    # cv2.imshow('image', denoised_binary_image)
+    # cv2.waitKey(0)
 
     sum_cols = np.sum(denoised_binary_image, axis=0)
     character = []
@@ -158,3 +166,37 @@ def segment_characters(binary_image):
             
     '''
     return characters
+
+
+def recognize_characters(characters):
+    plateChars = []
+    rootDir = os.path.dirname(os.path.abspath(__file__))
+    dirRefChars = os.fsencode(rootDir + '/dataset/refSet')
+    dirLetters = os.fsencode(rootDir + '/dataset/SameSizeLetters')
+    dirNumbers = os.fsencode(rootDir + '/dataset/SameSizeNumbers')
+    for c in characters:
+        # cv2.imshow('char', c)
+        # cv2.waitKey(0)
+        scores = []
+        for file in os.listdir(dirRefChars):
+            filename = os.fsdecode(os.path.join(dirRefChars, file))
+            ref_image = cv2.imread(filename, 0)
+            res_ref = cv2.resize(ref_image, (c.shape[1], c.shape[0]))
+            # cv2.imshow('ref', res_ref)
+            # cv2.waitKey(0)
+            # cv2.imshow('c', c)
+            # cv2.waitKey(0)
+            scores.append((int(np.sum(cv2.bitwise_xor(res_ref, c))), filename))
+        # for file in os.listdir(dirNumbers):
+        #     filename = os.fsdecode(os.path.join(dirNumbers, file))
+        #     ref_image = cv2.imread(filename, 0)
+        #     res_c = cv2.resize(c, (ref_image.shape[1], ref_image.shape[0]))
+        #
+        #     scores.append((int(np.sum(cv2.bitwise_xor(res_c, ref_image))), filename+": N"))
+        arr1 = np.array([a[0] for a in scores])
+        minVal = np.argmin(arr1)
+        fileChar = scores[minVal][1]
+        char = Path(fileChar).stem
+        plateChars.append(char)
+    print(plateChars)
+    return plateChars
