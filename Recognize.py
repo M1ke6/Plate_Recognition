@@ -1,8 +1,12 @@
+import re
 from pathlib import Path
 
 import cv2
 import numpy as np
 import os
+
+from matplotlib import pyplot as plt
+
 import Plate
 
 
@@ -22,12 +26,38 @@ def segment_and_recognize(plate_images):
     Hints:
         You may need to define other functions.
     """
-    recognized_plates = np.empty(len(plate_images))
+    recognized_plates = []
     for plate in plate_images:
-        image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
+
+        # hsvImage = cv2.cvtColor(plate[0], cv2.COLOR_BGR2HSV)
+        # h, s, v = hsvImage[:, :, 0], hsvImage[:, :, 1], hsvImage[:, :, 2]
+        # hist_h = cv2.calcHist([h], [0], None, [256], [0, 256])
+        # plt.plot(hist_h, color='r', label="hue")
+        # plt.show()
+        # # Isolate Saturation channel and plot its histogram
+        # hist_s = cv2.calcHist([s], [0], None, [256], [0, 256])
+        # plt.plot(hist_s, color='g', label="saturation")
+        # plt.show()
+        # # Isolate Intensity channel and plot its histogram
+        # hist_v = cv2.calcHist([v], [0], None, [256], [0, 256])
+        # plt.plot(hist_v, color='b', label="intensity")
+        # plt.show()
+
+        image = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
         binaryImage, tau = isodata_thresholding(image)
-        cv2.imshow('image', binaryImage)
-        cv2.waitKey(0)
+
+        # print(binaryImage.shape[0])
+        # print(binaryImage.shape[1])
+        # cv2.imshow('image', binaryImage)
+        # cv2.waitKey(0)
+        if binaryImage.shape[1] < 150:
+            binaryImage = cv2.resize(binaryImage, (150, round(150 / binaryImage.shape[1] * binaryImage.shape[0])),
+                                     interpolation=cv2.INTER_AREA)
+            # Maybe denoising here for smaller images (tried a bit already which did not give great results
+        # print(binaryImage.shape[0])
+        # print(binaryImage.shape[1])
+        # cv2.imshow('image', binaryImage)
+        # cv2.waitKey(0)
 
         # Crop the characters out of the plate
         characters = segment_characters(binaryImage)
@@ -38,14 +68,14 @@ def segment_and_recognize(plate_images):
         # print(len(characters))
 
         # Check if exactly 6 chars are found
-        print(len(characters))
         if len(characters) != 6:
             continue
+            # recognized_plates.append(recognize_characters(characters))
         newChars = []
         for c in characters:
             sum_rows = np.sum(c, axis=1)
             rows_to_remove = np.nonzero(sum_rows == 0)
-            print(rows_to_remove)
+            # print(rows_to_remove)
             newChars.append(np.delete(c, rows_to_remove, axis=0))
 
         # For loop - recognise chars - separate
@@ -53,6 +83,10 @@ def segment_and_recognize(plate_images):
 
         # Compare one plate in multiple frames - majority vote
 
+        # Add dashes to the plate and add plate to returned array
+        dashed_plate = add_dashes(plate)
+        # print(dashed_plate)
+        recognized_plates.append(dashed_plate)
     return recognized_plates
 
 
@@ -198,5 +232,62 @@ def recognize_characters(characters):
         fileChar = scores[minVal][1]
         char = Path(fileChar).stem
         plateChars.append(char)
-    print(plateChars)
+    # print(plateChars)
     return plateChars
+
+
+def add_dashes(plate):
+    # letterList = ['B', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'X', 'Z']
+    # numberList = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    # c1 = plate[0]
+    # c2 = plate[1]
+    # c3 = plate[2]
+    # c4 = plate[3]
+    # c5 = plate[4]
+    # c6 = plate[5]
+    chars = ''.join(plate)
+    # XX-XX-99
+    p_XX_XX_99 = re.compile('^[a-zA-Z]{4}[0-9]{2}$', re.IGNORECASE)
+    # XX-99-XX
+    p_XX_99_XX = re.compile('^[a-zA-Z]{2}[0-9]{2}[a-zA-Z]{2}$', re.IGNORECASE)
+    # 99-XX-XX
+    p_99_XX_XX = re.compile('^[0-9]{2}[a-zA-Z]{4}$', re.IGNORECASE)
+    # XX-999-X
+    p_XX_999_X = re.compile('^[a-zA-Z]{2}[0-9]{3}[a-zA-Z]{1}$', re.IGNORECASE)
+    # X-999-XX
+    p_X_999_XX = re.compile('^[a-zA-Z]{1}[0-9]{3}[a-zA-Z]{2}$', re.IGNORECASE)
+    # XXX-99-X
+    p_XXX_99_X = re.compile('^[a-zA-Z]{3}[0-9]{2}[a-zA-Z]{1}$', re.IGNORECASE)
+    # X-99-XXX
+    p_X_99_XXX = re.compile('^[a-zA-Z]{1}[0-9]{2}[a-zA-Z]{3}$', re.IGNORECASE)
+    # 999-XX-9
+    p_999_XX_9 = re.compile('^[0-9]{3}[a-zA-Z]{2}[0-9]{1}$', re.IGNORECASE)
+    # 9-XX-999
+    p_9_XX_999 = re.compile('^[0-9]{1}[a-zA-Z]{2}[0-9]{3}$', re.IGNORECASE)
+    # 99-XXX-9
+    p_99_XXX_9 = re.compile('^[0-9]{2}[a-zA-Z]{3}[0-9]{1}$', re.IGNORECASE)
+    # 9-XXX-99
+    p_9_XXX_99 = re.compile('^[0-9]{1}[a-zA-Z]{3}[0-9]{2}$', re.IGNORECASE)
+    if p_XX_XX_99.match(chars) or p_XX_99_XX.match(chars) or p_99_XX_XX.match(chars):
+        plate.insert(4, '-')
+        plate.insert(2, '-')
+        return plate
+    elif p_XX_999_X.match(chars) or p_99_XXX_9.match(chars):
+        plate.insert(5, '-')
+        plate.insert(2, '-')
+        return plate
+    elif p_X_999_XX.match(chars) or p_9_XXX_99.match(chars):
+        plate.insert(4, '-')
+        plate.insert(1, '-')
+        return plate
+    elif p_XXX_99_X.match(chars) or p_999_XX_9.match(chars):
+        plate.insert(5, '-')
+        plate.insert(3, '-')
+        return plate
+    elif p_X_99_XXX.match(chars) or p_9_XX_999.match(chars):
+        plate.insert(3, '-')
+        plate.insert(1, '-')
+        return plate
+    else:
+        return "Invalid"
+        # return plate

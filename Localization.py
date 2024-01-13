@@ -22,11 +22,13 @@ def plate_detection(image):
     """
     hsvImage = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
     # TODO: try to perfect the mask for few that aren't covered that well
-    minMask = np.array([7, 70, 100])
+    # minMask = np.array([7, 70, 100])    # Decrease min of intensity to 70 works better for some less visible plates
+    minMask = np.array([7, 70, 70])
     maxMask = np.array([40, 250, 250])
 
     # Code for plotting h, s, v channels for color segmentation testing
-
+    # image2 = cv2.imread("dataset/img1.png", -1)
+    # hsvImage = cv2.cvtColor(image2, cv2.COLOR_BGR2HSV)
     # h, s, v = hsvImage[:, :, 0], hsvImage[:, :, 1], hsvImage[:, :, 2]
     # hist_h = cv2.calcHist([h], [0], None, [256], [0, 256])
     # plt.plot(hist_h, color='r', label="hue")

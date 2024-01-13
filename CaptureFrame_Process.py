@@ -43,9 +43,10 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
             # The frame, frame number and the timestamp are saved to write later to the output array if needed
             plates = Localization.plate_detection(frame)
             if len(plates) > 0:
-                frames.append(plates)
-                frame_nrs.append(frame_count)
-                timestamps.append(float(frame_count) / fps)
+                for plate in plates:
+                    frames.append(plate)
+                    frame_nrs.append(frame_count)
+                    timestamps.append(float(frame_count) / fps)
         else:
             continue
     # TODO: Implement actual algorithms for Recognizing Characters
@@ -57,7 +58,10 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
     # For each recognized plate the characters of the plate, the frame number and the timestamp is written to the
     # output file
     for plate in recog_plates:
-        output.write(str(plate) + "," + str(frame_nrs[count]) + "," + str(timestamps[count]) + "\n")
+        # print(plate)
+        chars = ''.join(plate)
+        # output.write(str(chars) + "," + str(count) + "," + str(count*0.4) + "\n")
+        output.write(str(chars) + "," + str(frame_nrs[count]) + "," + str(timestamps[count]) + "\n")
         count += 1
 
     cap.release()
