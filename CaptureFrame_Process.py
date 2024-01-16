@@ -22,11 +22,8 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
     Output: None
     """
 
-    # TODO: Read frames from the video (saved at `file_path`) by making use of `sample_frequency`
-    frames = []  # Might be possible and more efficient to combine arrays later
-    frame_nrs = []
-    timestamps = []
     cap = cv2.VideoCapture(file_path)
+    frames = []
 
     while cap.isOpened():
         ret, frame = cap.read()
@@ -39,30 +36,25 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
 
         # The sampling of frames is adjusted to the sample frequency
         if frame_count % sample_frames == 0:
-            # TODO: Implement actual algorithms for Localizing Plates
             # The frame, frame number and the timestamp are saved to write later to the output array if needed
             plates = Localization.plate_detection(frame)
             if len(plates) > 0:
                 for plate in plates:
-                    frames.append(plate)
-                    frame_nrs.append(frame_count)
-                    timestamps.append(float(frame_count) / fps)
+                    frames.append((plate, frame_count, float(frame_count) / fps))
         else:
             continue
-    # TODO: Implement actual algorithms for Recognizing Characters
     recog_plates = Recognize.segment_and_recognize(frames)
     output = open(save_path, "w")
     output.write("License plate,Frame no.,Timestamp(seconds)\n")
 
-    count = 0
     # For each recognized plate the characters of the plate, the frame number and the timestamp is written to the
     # output file
-    for plate in recog_plates:
-        # print(plate)
+    for p in recog_plates:
+        plate = p[0]
+        frame_nr = p[1]
+        time = p[2]
         chars = ''.join(plate)
-        # output.write(str(chars) + "," + str(count) + "," + str(count*0.4) + "\n")
-        output.write(str(chars) + "," + str(frame_nrs[count]) + "," + str(timestamps[count]) + "\n")
-        count += 1
+        output.write(str(chars) + "," + str(frame_nr) + "," + str(time) + "\n")
 
     cap.release()
     cv2.destroyAllWindows()

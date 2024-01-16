@@ -87,7 +87,7 @@ def plate_detection(image):
         # The bounding box of the plate is better approximated using the minAreaRect function of the cv2 library.
         (xT, yT), (wT, hT), angle = cv2.minAreaRect(contour)
 
-        # TODO: If possible, improve check for rotated plates
+        # TODO: If possible, improve check for rotated plates (including out-of-plane)
         # 1 plate in category 3 has a height of 16, which is not being recognized now, but otherwise a few taillights
         # are recognized.
         # The width and height are used to check the size of the contour whether it conforms to the standard of a plate.
@@ -99,22 +99,11 @@ def plate_detection(image):
             # to get the correct orientation.
             angle = angle if (angle <= 45) else angle - 90
             cropImage = scipy.ndimage.rotate(cropImage, angle)
-            # TODO: Out of plane rotation of images
-
-            # print(angle)
-            # cv2.imshow('image', cropImage)
-            # cv2.waitKey(0)
 
             if abs(angle) >= 3:
                 hypotenuse = w
                 height = int(np.floor(np.sin(np.deg2rad(abs(angle))) * hypotenuse))
                 cropImage = cropImage[height:cropImage.shape[0]-height, :]
-                # cv2.imshow('image', cropImage)
-                # cv2.waitKey(0)
             cropped.append(cropImage)
-    # Crop the plate
-    # for crop in croppedTesting:
-    #     cv2.imshow('image', crop)
-    #     cv2.waitKey(0)
 
     return cropped
