@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import Localization
 import Recognize
+import json
 
 
 def CaptureFrame_Process(file_path, sample_frequency, save_path):
@@ -62,3 +63,21 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
 
     cap.release()
     cv2.destroyAllWindows()
+
+
+def CaptureFrame_Evaluation():
+    # path to folder with screenshots taken in advance for testing purposes
+    folder = "./dataset/Screenshots/"
+
+    for filename in os.listdir(folder):
+        image = cv2.imread(os.path.join(folder, filename))
+        cv2.imshow('image', image)
+        cv2.waitKey(0)
+
+        if image is not None:
+            # use localization algorithm to get system coordinates and cropped licence plates
+            cropped_plates = Localization.plate_detection(image)
+            # use recognition algorithm
+            recog_plates = Recognize.segment_and_recognize(cropped_plates)
+            #print(recog_plates)
+

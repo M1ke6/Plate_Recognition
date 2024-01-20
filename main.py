@@ -26,4 +26,6 @@ if __name__ == '__main__':
         output_path = args.output_path
     file_path = args.file_path
     sample_frequency = args.sample_frequency
-    CaptureFrame_Process.CaptureFrame_Process(file_path, sample_frequency, output_path)
+    #CaptureFrame_Process.CaptureFrame_Process(file_path, sample_frequency, output_path)
+
+    CaptureFrame_Process.CaptureFrame_Evaluation()

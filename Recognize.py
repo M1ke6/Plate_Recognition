@@ -24,7 +24,7 @@ def segment_and_recognize(plate_images):
     """
     recognized_plates = np.empty(len(plate_images))
     for plate in plate_images:
-        image = cv2.cvtColor(plate[0], cv2.COLOR_BGR2GRAY)
+        image = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
         binaryImage, tau = isodata_thresholding(image)
         cv2.imshow('image', binaryImage)
         cv2.waitKey(0)
@@ -45,7 +45,6 @@ def segment_and_recognize(plate_images):
         for c in characters:
             sum_rows = np.sum(c, axis=1)
             rows_to_remove = np.nonzero(sum_rows == 0)
-            print(rows_to_remove)
             newChars.append(np.delete(c, rows_to_remove, axis=0))
 
         # For loop - recognise chars - separate
