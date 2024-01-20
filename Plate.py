@@ -21,7 +21,7 @@ def majority_vote(list_plates):
     data = Counter(list(map(lambda plate: plate.c6, list_plates)))
     c6 = data.most_common(1)[0][0]
     print(c1, c2, c3, c4, c5, c6)
-    return Plate([c1, c2, c3, c4, c5, c6])
+    return Plate([c1, c2, c3, c4, c5, c6], list_plates[0].frameNr, list_plates[0].time)
 
 
 def compare_plates(p1, p2):
@@ -36,10 +36,12 @@ def compare_plates(p1, p2):
 
 class Plate:
 
-    def __init__(self, characters):
+    def __init__(self, characters, frameNr, timestamp):
         self.c1 = characters[0]
         self.c2 = characters[1]
         self.c3 = characters[2]
         self.c4 = characters[3]
         self.c5 = characters[4]
         self.c6 = characters[5]
+        self.frameNr = frameNr
+        self.time = timestamp

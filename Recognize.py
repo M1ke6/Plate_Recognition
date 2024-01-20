@@ -28,6 +28,7 @@ def segment_and_recognize(plate_images):
     """
     recognized_plates = []
     current_plates = []
+    current_plates_cat3 = []
     for p in plate_images:
         plate = p[0]
 
@@ -65,21 +66,49 @@ def segment_and_recognize(plate_images):
             # recognized_plates.append((recognize_characters(characters), p[1], p[2]))
             continue
         # For loop - recognise chars - separate
-        plate = recognize_characters(newChars)
+        recog_plate = recognize_characters(newChars)
+        plate = Plate.Plate(recog_plate, p[1], p[2])
+
+        voted_plate = 0
+        voted_plate_cat3 = 0
 
         # Compare one plate in multiple frames - majority vote
-        # if len(current_plates) > 0:
-        #     if compare_plates(current_plates[0], plate):
-        #         current_plates.append(p)
-        #         continue
-        #     else:
-        #         voted_plate = majority_voting(current_plates)
-        # else:
-        #     current_plates.append(p)
-        #     continue
+        if len(current_plates) > 0:
+            # If more than 3 character are the same, then it is still the same plate,
+            # so add to array for majority voting and continue
+            if Plate.compare_plates(current_plates[len(current_plates)-1], plate):
+                current_plates.append(plate)
+                continue
+            # For category 3, check if frame number is the same as previous added plate. If so, enter into elif.
+            # Using a separate array to check both plates in the same frame, as the plates will be recognized as pairs,
+            # so it can be assumed that the first is not like the next plate for this category.
+            elif plate.frameNr == current_plates[len(current_plates) - 1].frameNr:
+                if len(current_plates_cat3) > 0:
+                    if Plate.compare_plates(current_plates_cat3[0], plate):
+                        current_plates.append(plate)
+                        continue
+                    else:
+                        voted_plate_cat3 = Plate.majority_vote(current_plates_cat3)
+                        current_plates_cat3 = []
+                else:
+                    current_plates_cat3.append(plate)
+                    continue
+            else:
+                voted_plate = Plate.majority_vote(current_plates)
+                current_plates = []
+        else:
+            current_plates.append(plate)
+            continue
+
         # Add dashes to the plate and add plate to returned array
-        dashed_plate = add_dashes(plate)
-        recognized_plates.append((dashed_plate, p[1], p[2]))
+        if voted_plate != 0:
+            dashed_plate = add_dashes(voted_plate)
+            if dashed_plate != "Invalid":
+                recognized_plates.append((dashed_plate, voted_plate.frameNr, voted_plate.time))
+        if voted_plate_cat3 != 0:
+            dashed_plate = add_dashes(voted_plate_cat3)
+            if dashed_plate != "Invalid":
+                recognized_plates.append((dashed_plate, voted_plate_cat3.frameNr, voted_plate_cat3.time))
     return recognized_plates
 
 
@@ -120,7 +149,7 @@ def segment_characters(binary_image):
     # Maybe make it fixed to remove 5% of border because of noise?
     borderX = int(0.05 * binary_image.shape[1])
     borderY = int(0.05 * binary_image.shape[0])
-    binary_image = binary_image[borderY:binary_image.shape[0]-borderY, borderX:binary_image.shape[1]-borderX]
+    binary_image = binary_image[borderY:binary_image.shape[0] - borderY, borderX:binary_image.shape[1] - borderX]
 
     sum_rows = np.sum(binary_image, axis=1)
     rows_to_remove = np.nonzero(sum_rows > 0.7 * binary_image.shape[1] * 255)
@@ -192,7 +221,8 @@ def recognize_characters(characters):
 
 
 def add_dashes(plate):
-    chars = ''.join(plate)
+    plateList = [plate.c1, plate.c2, plate.c3, plate.c4, plate.c5, plate.c6]
+    chars = ''.join(plateList)
     # XX-XX-99
     p_XX_XX_99 = re.compile('^[a-zA-Z]{4}[0-9]{2}$', re.IGNORECASE)
     # XX-99-XX
@@ -216,25 +246,25 @@ def add_dashes(plate):
     # 9-XXX-99
     p_9_XXX_99 = re.compile('^[0-9]{1}[a-zA-Z]{3}[0-9]{2}$', re.IGNORECASE)
     if p_XX_XX_99.match(chars) or p_XX_99_XX.match(chars) or p_99_XX_XX.match(chars):
-        plate.insert(4, '-')
-        plate.insert(2, '-')
-        return plate
+        plateList.insert(4, '-')
+        plateList.insert(2, '-')
+        return plateList
     elif p_XX_999_X.match(chars) or p_99_XXX_9.match(chars):
-        plate.insert(5, '-')
-        plate.insert(2, '-')
-        return plate
+        plateList.insert(5, '-')
+        plateList.insert(2, '-')
+        return plateList
     elif p_X_999_XX.match(chars) or p_9_XXX_99.match(chars):
-        plate.insert(4, '-')
-        plate.insert(1, '-')
-        return plate
+        plateList.insert(4, '-')
+        plateList.insert(1, '-')
+        return plateList
     elif p_XXX_99_X.match(chars) or p_999_XX_9.match(chars):
-        plate.insert(5, '-')
-        plate.insert(3, '-')
-        return plate
+        plateList.insert(5, '-')
+        plateList.insert(3, '-')
+        return plateList
     elif p_X_99_XXX.match(chars) or p_9_XX_999.match(chars):
-        plate.insert(3, '-')
-        plate.insert(1, '-')
-        return plate
+        plateList.insert(3, '-')
+        plateList.insert(1, '-')
+        return plateList
     else:
         return "Invalid"
-        # return plate
+        # return plateList
