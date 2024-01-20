@@ -29,16 +29,16 @@ def segment_and_recognize(plate_images):
     recognized_plates = []
     current_plates = []
     current_plates_cat3 = []
+    ref_dir = read_reference_files()
     for p in plate_images:
         plate = p[0]
-
         image = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
         binaryImage = isodata_thresholding(image)
 
         # cv2.imshow('image', plate)
         # cv2.waitKey(0)
-        if binaryImage.shape[1] < 150:
-            binaryImage = cv2.resize(binaryImage, (150, round(150 / binaryImage.shape[1] * binaryImage.shape[0])),
+        if binaryImage.shape[1] < 200:
+            binaryImage = cv2.resize(binaryImage, (200, round(200 / binaryImage.shape[1] * binaryImage.shape[0])),
                                      interpolation=cv2.INTER_AREA)
             # Maybe denoising here for smaller images (tried a bit already which did not give great results
         # cv2.imshow('image', binaryImage)
@@ -59,14 +59,14 @@ def segment_and_recognize(plate_images):
             rows_to_remove = np.nonzero(sum_rows == 0)
             # print(rows_to_remove)
             char = np.delete(c, rows_to_remove, axis=0)
-            if char.shape[1] < char.shape[0]:
+            if char.shape[1] < char.shape[0] and char.shape[0] > 0.25 * binaryImage.shape[0]:
                 newChars.append(char)
 
         if len(newChars) != 6:
             # recognized_plates.append((recognize_characters(characters), p[1], p[2]))
             continue
         # For loop - recognise chars - separate
-        recog_plate = recognize_characters(newChars)
+        recog_plate = recognize_characters(newChars, ref_dir)
         plate = Plate.Plate(recog_plate, p[1], p[2])
 
         voted_plate = 0
@@ -76,7 +76,7 @@ def segment_and_recognize(plate_images):
         if len(current_plates) > 0:
             # If more than 3 character are the same, then it is still the same plate,
             # so add to array for majority voting and continue
-            if Plate.compare_plates(current_plates[len(current_plates)-1], plate):
+            if Plate.compare_plates(current_plates[len(current_plates) - 1], plate):
                 current_plates.append(plate)
                 continue
             # For category 3, check if frame number is the same as previous added plate. If so, enter into elif.
@@ -89,13 +89,13 @@ def segment_and_recognize(plate_images):
                         continue
                     else:
                         voted_plate_cat3 = Plate.majority_vote(current_plates_cat3)
-                        current_plates_cat3 = []
+                        current_plates_cat3 = [plate]
                 else:
                     current_plates_cat3.append(plate)
                     continue
             else:
                 voted_plate = Plate.majority_vote(current_plates)
-                current_plates = []
+                current_plates = [plate]
         else:
             current_plates.append(plate)
             continue
@@ -109,7 +109,38 @@ def segment_and_recognize(plate_images):
             dashed_plate = add_dashes(voted_plate_cat3)
             if dashed_plate != "Invalid":
                 recognized_plates.append((dashed_plate, voted_plate_cat3.frameNr, voted_plate_cat3.time))
+    if len(current_plates) != 0:
+        voted_plate = Plate.majority_vote(current_plates)
+        dashed_plate = add_dashes(voted_plate)
+        if dashed_plate != "Invalid":
+            recognized_plates.append((dashed_plate, voted_plate.frameNr, voted_plate.time))
+    if len(current_plates_cat3) != 0:
+        voted_plate_cat3 = Plate.majority_vote(current_plates_cat3)
+        dashed_plate = add_dashes(voted_plate_cat3)
+        if dashed_plate != "Invalid":
+            recognized_plates.append((dashed_plate, voted_plate_cat3.frameNr, voted_plate_cat3.time))
+
     return recognized_plates
+
+
+def read_file_char(directory):
+    file_list = []
+    for file in os.listdir(directory):
+        filename = os.fsdecode(os.path.join(directory, file))
+        ref_image = cv2.imread(filename, 0)
+        file_list.append(ref_image)
+    return file_list
+
+
+def read_reference_files():
+    charList = ['B', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'X', 'Z',
+                '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+    ref_dir = []
+    rootDir = os.path.dirname(os.path.abspath(__file__))
+    for i in charList:
+        directory = os.fsencode(rootDir + '/dataset/ReferenceChars/' + i)
+        ref_dir.append(read_file_char(directory))
+    return ref_dir
 
 
 def isodata_thresholding(image, epsilon=0.1):
@@ -148,7 +179,7 @@ def isodata_thresholding(image, epsilon=0.1):
 def segment_characters(binary_image):
     # Maybe make it fixed to remove 5% of border because of noise?
     borderX = int(0.05 * binary_image.shape[1])
-    borderY = int(0.05 * binary_image.shape[0])
+    borderY = int(0.15 * binary_image.shape[0])
     binary_image = binary_image[borderY:binary_image.shape[0] - borderY, borderX:binary_image.shape[1] - borderX]
 
     sum_rows = np.sum(binary_image, axis=1)
@@ -156,9 +187,9 @@ def segment_characters(binary_image):
     denoised_binary_image = np.delete(binary_image, rows_to_remove, axis=0)
 
     # Column removal does have some problems with letters like H and T.
-    sum_cols = np.sum(binary_image, axis=0)
-    cols_to_remove = np.nonzero(sum_cols > 0.9 * binary_image.shape[0] * 255)
-    denoised_binary_image = np.delete(denoised_binary_image, cols_to_remove, axis=1)
+    # sum_cols = np.sum(binary_image, axis=0)
+    # cols_to_remove = np.nonzero(sum_cols > 0.9 * binary_image.shape[0] * 255)
+    # denoised_binary_image = np.delete(denoised_binary_image, cols_to_remove, axis=1)
     # cv2.imshow('image', denoised_binary_image)
     # cv2.waitKey(0)
 
@@ -194,9 +225,7 @@ def segment_characters(binary_image):
 
 def calc_recognition_score(directory, c_image, char):
     scores = []
-    for file in os.listdir(directory):
-        filename = os.fsdecode(os.path.join(directory, file))
-        ref_image = cv2.imread(filename, 0)
+    for ref_image in directory:
         res_ref = cv2.resize(ref_image, (c_image.shape[1], c_image.shape[0]))
         scores.append((int(np.sum(cv2.bitwise_xor(res_ref, c_image))), char))
     arr1 = np.array([a[0] for a in scores])
@@ -204,15 +233,14 @@ def calc_recognition_score(directory, c_image, char):
     return scores[minVal]
 
 
-def recognize_characters(characters):
+def recognize_characters(characters, ref_dir):
     charList = ['B', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'X', 'Z',
                 '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
     plateChars = []
-    rootDir = os.path.dirname(os.path.abspath(__file__))
     for c in characters:
         scores = []
-        for i in charList:
-            scores.append(calc_recognition_score(os.fsencode(rootDir + '/dataset/ReferenceChars/' + i), c, i))
+        for i in range(len(charList)):
+            scores.append(calc_recognition_score(ref_dir[i], c, charList[i]))
         arr1 = np.array([a[0] for a in scores])
         minVal = np.argmin(arr1)
         char = scores[minVal][1]
