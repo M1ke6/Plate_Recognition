@@ -32,40 +32,30 @@ def segment_and_recognize(plate_images):
     ref_dir = read_reference_files()
     for p in plate_images:
         plate = p[0]
+        if len(plate) == 0:
+            continue
         image = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
         binaryImage = isodata_thresholding(image)
 
-        # cv2.imshow('image', plate)
-        # cv2.waitKey(0)
         if binaryImage.shape[1] < 200:
             binaryImage = cv2.resize(binaryImage, (200, round(200 / binaryImage.shape[1] * binaryImage.shape[0])),
                                      interpolation=cv2.INTER_AREA)
-            # Maybe denoising here for smaller images (tried a bit already which did not give great results
-        # cv2.imshow('image', binaryImage)
-        # cv2.waitKey(0)
 
         # Crop the characters out of the plate
         characters = segment_characters(binaryImage)
-
-        # for c in characters:
-        #     cv2.imshow('i', c)
-        #     cv2.waitKey(0)
-        # print(len(characters))
 
         # Check if exactly 6 chars are found
         newChars = []
         for c in characters:
             sum_rows = np.sum(c, axis=1)
             rows_to_remove = np.nonzero(sum_rows == 0)
-            # print(rows_to_remove)
             char = np.delete(c, rows_to_remove, axis=0)
             if char.shape[1] < char.shape[0] and char.shape[0] > 0.25 * binaryImage.shape[0]:
                 newChars.append(char)
-
         if len(newChars) != 6:
-            # recognized_plates.append((recognize_characters(characters), p[1], p[2]))
             continue
-        # For loop - recognise chars - separate
+
+        # Recognise chars and initialize a Plate object
         recog_plate = recognize_characters(newChars, ref_dir)
         plate = Plate.Plate(recog_plate, p[1], p[2])
 
@@ -170,12 +160,6 @@ def isodata_thresholding(image, epsilon=0.1):
     return foreground
 
 
-# function scans each column and if a white pixel has been found and after that a black pixel
-# (disregards noise at the top of image, NOTE: there is nothing yet for noise at the bottom of the image),
-# then it considers it a character. If it can't find a black pixel anymore, then it crops the character.
-
-# NOTE: this function doesn't give the input I expected.
-# Maybe a function with DFS/BFS might work to detect the blobs of black pixels
 def segment_characters(binary_image):
     # Maybe make it fixed to remove 5% of border because of noise?
     borderX = int(0.05 * binary_image.shape[1])
@@ -190,8 +174,6 @@ def segment_characters(binary_image):
     # sum_cols = np.sum(binary_image, axis=0)
     # cols_to_remove = np.nonzero(sum_cols > 0.9 * binary_image.shape[0] * 255)
     # denoised_binary_image = np.delete(denoised_binary_image, cols_to_remove, axis=1)
-    # cv2.imshow('image', denoised_binary_image)
-    # cv2.waitKey(0)
 
     sum_cols = np.sum(denoised_binary_image, axis=0)
     character = []
@@ -205,8 +187,6 @@ def segment_characters(binary_image):
             if character.shape[0] / character.shape[1] < 5:
                 characters.append(character)
             character = []
-
-    # denoise?
 
     if len(characters) < 6:
         character = []
@@ -295,4 +275,3 @@ def add_dashes(plate):
         return plateList
     else:
         return "Invalid"
-        # return plateList

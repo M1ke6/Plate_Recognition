@@ -21,32 +21,12 @@ def plate_detection(image):
         2. You may need to define two ways for localizing plates(yellow or other colors)
     """
     hsvImage = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-    # TODO: try to perfect the mask for few that aren't covered that well
-    # minMask = np.array([7, 70, 100])    # Decrease min of intensity to 70 works better for some less visible plates
+
     minMask = np.array([7, 70, 70])
     maxMask = np.array([40, 250, 250])
 
-    # Code for plotting h, s, v channels for color segmentation testing
-    # image2 = cv2.imread("dataset/img1.png", -1)
-    # hsvImage = cv2.cvtColor(image2, cv2.COLOR_BGR2HSV)
-    # h, s, v = hsvImage[:, :, 0], hsvImage[:, :, 1], hsvImage[:, :, 2]
-    # hist_h = cv2.calcHist([h], [0], None, [256], [0, 256])
-    # plt.plot(hist_h, color='r', label="hue")
-    # plt.show()
-    # # Isolate Saturation channel and plot its histogram
-    # hist_s = cv2.calcHist([s], [0], None, [256], [0, 256])
-    # plt.plot(hist_s, color='g', label="saturation")
-    # plt.show()
-    # # Isolate Intensity channel and plot its histogram
-    # hist_v = cv2.calcHist([v], [0], None, [256], [0, 256])
-    # plt.plot(hist_v, color='b', label="intensity")
-    # plt.show()
-
     mask = cv2.inRange(hsvImage, minMask, maxMask)
-
     medianImage = cv2.medianBlur(mask, 5)
-    # cv2.imshow('image', medianImage)
-    # cv2.waitKey(0)
 
     # Apply morphology to close some gaps in the plates and then through opening removing as much noise as possible.
     element5 = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
@@ -63,9 +43,6 @@ def plate_detection(image):
     # Translated the image to grayscale, which is needed for the findContours function.
     grayImage = cv2.cvtColor(cv2.cvtColor(resultMaskedImage, cv2.COLOR_HSV2RGB), cv2.COLOR_RGB2GRAY)
     contours, hierarchy = cv2.findContours(grayImage, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    # cv2.drawContours(resultMaskedImage, contours, -1, (0, 255, 0), 3)  # for seeing the contours
-    # cv2.imshow('image', resultMaskedImage)
-    # cv2.waitKey(0)
 
     # The cropped array contains the rotated images and the croppedTesting array contains the non-rotated ones
     # which are used for testing the localization part of the system.
@@ -87,9 +64,6 @@ def plate_detection(image):
         # The bounding box of the plate is better approximated using the minAreaRect function of the cv2 library.
         (xT, yT), (wT, hT), angle = cv2.minAreaRect(contour)
 
-        # TODO: If possible, improve check for rotated plates (including out-of-plane)
-        # 1 plate in category 3 has a height of 16, which is not being recognized now, but otherwise a few taillights
-        # are recognized.
         # The width and height are used to check the size of the contour whether it conforms to the standard of a plate.
         if (wT > hT * 3 and hT > 20) or (hT > wT * 3 and wT > 20):
             cropImage = image[y:y + h, x:x + w]

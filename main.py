@@ -1,8 +1,7 @@
 import argparse
-import faulthandler
 import os
+
 import CaptureFrame_Process
-import numpy
 
 
 # define the required arguments: video path(file_path), sample frequency(second), saving path for final result table
@@ -11,14 +10,13 @@ def get_args():
     parser = argparse.ArgumentParser()
     parser.add_argument('--file_path', type=str, default='dataset/trainingvideo.avi')
     parser.add_argument('--output_path', type=str, default='dataset/Output.csv')
-    parser.add_argument('--sample_frequency', type=int, default=0.4)
+    parser.add_argument('--sample_frequency', type=int, default=0.2)
     args = parser.parse_args()
     return args
 
 
 # In this file, you need to pass three arguments into CaptureFrame_Process function.
 if __name__ == '__main__':
-    faulthandler.enable()  # TODO: remove at the end
     args = get_args()
     if args.output_path is None:
         output_path = os.getcwd()
