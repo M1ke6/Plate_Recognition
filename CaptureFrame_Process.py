@@ -1,5 +1,7 @@
 import cv2
 import os
+
+import numpy as np
 import pandas as pd
 import Localization
 import Recognize
@@ -20,20 +22,39 @@ def CaptureFrame_Process(file_path, sample_frequency, save_path):
     Output: None
     """
 
-    # TODO: Read frames from the video (saved at `file_path`) by making use of `sample_frequency`
-    frame = None
+    cap = cv2.VideoCapture(file_path)
+    frames = []
 
-    # TODO: Implement actual algorithms for Localizing Plates
-    Localization.plate_detection(frame)
+    while cap.isOpened():
+        ret, frame = cap.read()
+        if not ret:
+            break
 
-    # TODO: Implement actual algorithms for Recognizing Characters
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        sample_frames = int(fps * sample_frequency)
+        frame_count = int(cap.get(cv2.CAP_PROP_POS_FRAMES))
 
+        # The sampling of frames is adjusted to the sample frequency
+        if frame_count % sample_frames == 0:
+            # The frame, frame number and the timestamp are saved to write later to the output array if needed
+            plates = Localization.plate_detection(frame)
+            if len(plates) > 0:
+                for plate in plates:
+                    frames.append((plate, frame_count, float(frame_count) / fps))
+        else:
+            continue
+    recog_plates = Recognize.segment_and_recognize(frames)
     output = open(save_path, "w")
     output.write("License plate,Frame no.,Timestamp(seconds)\n")
 
-    # TODO: REMOVE THESE (below) and write the actual values in `output`
-    output.write("XS-NB-23,34,1.822\n")
-    # output.write("YOUR,STUFF,HERE\n")
-    # TODO: REMOVE THESE (above) and write the actual values in `output`
+    # For each recognized plate the characters of the plate, the frame number and the timestamp is written to the
+    # output file
+    for p in recog_plates:
+        plate = p[0]
+        frame_nr = p[1]
+        time = p[2]
+        chars = ''.join(plate)
+        output.write(str(chars) + "," + str(frame_nr) + "," + str(time) + "\n")
 
-    pass
+    cap.release()
+    cv2.destroyAllWindows()

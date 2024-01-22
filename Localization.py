@@ -1,5 +1,7 @@
 import cv2
 import numpy as np
+import scipy
+from matplotlib import pyplot as plt
 
 
 def plate_detection(image):
@@ -18,8 +20,64 @@ def plate_detection(image):
         1. You may need to define other functions, such as crop and adjust function
         2. You may need to define two ways for localizing plates(yellow or other colors)
     """
+    hsvImage = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
 
-    # TODO: Replace the below lines with your code.
-    plate_images = [image, image, image]
-    return plate_images
+    minMask = np.array([7, 70, 70])
+    maxMask = np.array([40, 250, 250])
 
+    mask = cv2.inRange(hsvImage, minMask, maxMask)
+    medianImage = cv2.medianBlur(mask, 5)
+
+    # Apply morphology to close some gaps in the plates and then through opening removing as much noise as possible.
+    element5 = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    element7 = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+    morphedImage = cv2.morphologyEx(medianImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_CLOSE, element7)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
+    morphedImage = cv2.morphologyEx(morphedImage, cv2.MORPH_OPEN, element5)
+
+    resultMaskedImage = cv2.bitwise_and(hsvImage, hsvImage, mask=morphedImage)
+
+    # Translated the image to grayscale, which is needed for the findContours function.
+    grayImage = cv2.cvtColor(cv2.cvtColor(resultMaskedImage, cv2.COLOR_HSV2RGB), cv2.COLOR_RGB2GRAY)
+    contours, hierarchy = cv2.findContours(grayImage, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    # The cropped array contains the rotated images and the croppedTesting array contains the non-rotated ones
+    # which are used for testing the localization part of the system.
+    cropped = []
+    croppedTesting = []
+    # Loops through all the contours that were found and finds + stores the min and max x and y values of the contour.
+    for contour in contours:
+        xMin = np.min(contour[:, 0, 0])
+        yMin = np.min(contour[:, 0, 1])
+        xMax = np.max(contour[:, 0, 0])
+        yMax = np.max(contour[:, 0, 1])
+
+        rectangle = np.array([[xMin, yMin], [xMax, yMax]])
+
+        # The boundingRect function finds the top left x and y coördinate of the bounding box and the width and height.
+        # This is used later to crop the image if it is a plate and not some noise.
+        x, y, w, h = cv2.boundingRect(rectangle)
+
+        # The bounding box of the plate is better approximated using the minAreaRect function of the cv2 library.
+        (xT, yT), (wT, hT), angle = cv2.minAreaRect(contour)
+
+        # The width and height are used to check the size of the contour whether it conforms to the standard of a plate.
+        if (wT > hT * 3 and hT > 20) or (hT > wT * 3 and wT > 20):
+            cropImage = image[y:y + h, x:x + w]
+            croppedTesting.append(cropImage)
+
+            # If the plate is rotated anti-clockwise, we need to subtract 90 degrees from the calculated angle
+            # to get the correct orientation.
+            angle = angle if (angle <= 45) else angle - 90
+            cropImage = scipy.ndimage.rotate(cropImage, angle)
+
+            if abs(angle) >= 3:
+                hypotenuse = w
+                height = int(np.floor(np.sin(np.deg2rad(abs(angle))) * hypotenuse))
+                cropImage = cropImage[height:cropImage.shape[0]-height, :]
+            cropped.append(cropImage)
+
+    return cropped
